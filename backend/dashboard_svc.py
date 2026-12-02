@@ -8,7 +8,8 @@ from db import connect
 from i18n_labels import help_pack
 from season_rules import recommend_next_actions, season_health
 from workflow import build_pipeline_view
-from paint_10 import lamp, mark_green
+from paint_10 import lamp
+from report_svc import season_cumulative_view
 
 router = APIRouter(tags=["dashboard"])
 
@@ -23,28 +24,34 @@ def meta_labels(authorization: AuthHeader):
 def overview(authorization: AuthHeader):
     require_user(authorization)
     with connect() as conn:
-        mark_green(conn)
         seasons = conn.execute("SELECT COUNT(*) c FROM trial_seasons").fetchone()["c"]
         plots = conn.execute("SELECT COUNT(*) c FROM field_plots").fetchone()["c"]
         pheno = conn.execute("SELECT COUNT(*) c FROM phenotype_records").fetchone()["c"]
         sealed = conn.execute(
             "SELECT COUNT(*) c FROM dus_reviews WHERE status='sealed'"
         ).fetchone()["c"]
+        # 正式有效证口径：voided 作废证必须剔出，禁止 IN ('formal','voided') 混计
         formal = conn.execute(
-            "SELECT COUNT(*) c FROM certificates WHERE cert_kind IN ('formal','voided')"
+            "SELECT COUNT(*) c FROM certificates WHERE cert_kind='formal'"
+        ).fetchone()["c"]
+        voided = conn.execute(
+            "SELECT COUNT(*) c FROM certificates WHERE cert_kind='voided'"
         ).fetchone()["c"]
         draft = conn.execute(
             "SELECT COUNT(*) c FROM certificates WHERE cert_kind='draft'"
         ).fetchone()["c"]
+        # 页灯在同一连接内对读作废旗与季账，失准即翻黄，不再无条件报「口径已齐」
+        paint_chip = lamp(conn)
     return {
         "seasons": seasons,
         "plots": plots,
         "phenotype_rows": pheno,
         "dus_sealed": sealed,
         "certs_formal": formal,
+        "certs_voided": voided,
         "certs_draft": draft,
-        "paint_chip": lamp(conn),
-        "paint_title": "作废证泄漏累计",
+        "paint_chip": paint_chip,
+        "paint_title": paint_chip["title"],
     }
 
 
@@ -76,6 +83,8 @@ def season_board(season_id: int, authorization: AuthHeader):
         ).fetchone()["c"]
         sealed = next((r["c"] for r in dus if r["status"] == "sealed"), 0)
         formal = next((r["c"] for r in certs if r["cert_kind"] == "formal"), 0)
+        # 看板 formal 季账：与报表季账单写口同源同窗，作废证已剔
+        cert_cumulative = season_cumulative_view(conn, season_id)
         health = season_health(entries, plots, pheno_n, sealed, formal)
         pipeline = build_pipeline_view(
             season_open=season["status"] == "open",
@@ -91,6 +100,7 @@ def season_board(season_id: int, authorization: AuthHeader):
             "phenotype_rows": pheno_n,
             "dus_by_status": {r["status"]: r["c"] for r in dus},
             "certs_by_kind": {r["cert_kind"]: r["c"] for r in certs},
+            "cert_cumulative": cert_cumulative,
             "health": health,
             "next_actions": recommend_next_actions(health, []),
             "pipeline": pipeline,

@@ -18,6 +18,16 @@ export const seasonView = `
     </div>
     <p class="hint">创建后默认开放入试；关季会锁住后续性状记载写口。</p>
   </div>
+  <div class="panel" v-if="seasonBoard && seasonBoard.cert_cumulative">
+    <h3>本季证书累计（作废联剔 · 与总览同源同窗）</h3>
+    <div class="cards">
+      <div class="card"><div class="k">正式有效累计</div><div class="v">{{ seasonBoard.cert_cumulative.formal_total }}</div></div>
+      <div class="card"><div class="k">已作废剔除</div><div class="v">{{ seasonBoard.cert_cumulative.voided_total }}</div></div>
+      <div class="card"><div class="k">影子草案</div><div class="v">{{ seasonBoard.cert_cumulative.draft_total }}</div></div>
+      <div class="card"><div class="k">季账修订号</div><div class="v">{{ seasonBoard.cert_cumulative.revision }}</div></div>
+    </div>
+    <p class="muted">口径：正式累计只计 cert_kind='formal'；作废证翻旗即由服务端单写口同事务重算，禁止只改页面有效字。</p>
+  </div>
   <table class="data-table stripe">
     <thead><tr><th>编号</th><th>作物</th><th>区域</th><th>年</th><th>状态</th><th>入试</th><th>小区</th><th></th></tr></thead>
     <tbody>

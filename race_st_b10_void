@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# race_st_b10_void — 任务钉死的并发双请求脚本入口（无扩展名别名）。
+#  canonical 实现：/workspace/race_st_b10_void.py（纯标准库客户端，
+#  自起临时库 uvicorn；P6=256 请求 / 峰值 128 并发，闸门 >110）。
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -x /home/node/.venvs/seedtrial/bin/python ]; then
+  exec /home/node/.venvs/seedtrial/bin/python "$SCRIPT_DIR/race_st_b10_void.py" "$@"
+else
+  exec python3 "$SCRIPT_DIR/race_st_b10_void.py" "$@"
+fi

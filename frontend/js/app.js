@@ -173,6 +173,29 @@ createApp({
         certificates.value = (await api.get("/api/certificates")).items;
       } catch (e) { flashErr(e); }
     }
+    async function voidCert(c) {
+      try {
+        const r = await api.post(`/api/certificates/${c.id}/void`, { reason: "页面作废" });
+        const cum = r && r.cumulative ? r.cumulative : null;
+        flashOk(cum
+          ? `证书 ${c.cert_no || c.id} 已作废，季账同事务剔出：正式 ${cum.formal_total} / 作废 ${cum.voided_total}`
+          : `证书 ${c.cert_no || c.id} 已作废`);
+        certificates.value = (await api.get("/api/certificates")).items;
+        overview.value = await api.get("/api/dashboard/overview");
+        locks.value = (await api.get("/api/locks")).items;
+        audits.value = (await api.get("/api/audit/logs")).items;
+        await loadSeasonBoard();
+      } catch (e) {
+        // 409 争用/重复作废：败方只留痕，页面刷新锁与审计以呈现争用痕
+        flashErr(e);
+        try {
+          locks.value = (await api.get("/api/locks")).items;
+          audits.value = (await api.get("/api/audit/logs")).items;
+          overview.value = await api.get("/api/dashboard/overview");
+          await loadSeasonBoard();
+        } catch { /* 刷新失败保留错误提示 */ }
+      }
+    }
     async function acquireLock() {
       try {
         await api.post("/api/locks/acquire", { lock_key: lockKey.value, ttl_seconds: 300 });
@@ -260,7 +283,7 @@ createApp({
       lockKey, compareVarietyId, compareResult, matrixRows, coverageRows, fieldbook, readyQueue,
       loginForm, seasonForm, phenoForm, dusForm, certForm,
       doLogin, logout, refreshAll, loadPlots, loadPheno, loadSeasonBoard, formatMap, formatMeans,
-      createSeason, closeSeason, savePheno, saveDus, sealDus, draftCert, postFormalCert, promoteCert,
+      createSeason, closeSeason, savePheno, saveDus, sealDus, draftCert, postFormalCert, promoteCert, voidCert,
       acquireLock, releaseLock, pingMolab, pingWeather, loadCompare, loadMatrix, loadFieldbook, loadReadyQueue,
     };
   },

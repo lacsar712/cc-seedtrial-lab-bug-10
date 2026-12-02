@@ -1,6 +1,11 @@
 export const phenoView = `
 <section class="view" v-if="tab===3">
   <header class="view-head"><h2>性状记载</h2><p class="muted">株高、抽穗、产量、抗性等</p></header>
+  <details class="help-block">
+    <summary>性状记载与发证/作废链路</summary>
+    <p>核心性状行数与种类齐套、重复小区达标后才允许封存 DUS；DUS 已封存才能落正式审定证。</p>
+    <p>作废证书只翻转证书作废态并同事务重算季累计，不回写、不删除本页性状记载；跨表账实须同窗对读。</p>
+  </details>
   <div class="panel" v-if="canDispatch">
     <h3>登记一条</h3>
     <div class="toolbar">

@@ -28,9 +28,17 @@ def sha_password(pw: str) -> str:
 
 def connect() -> sqlite3.Connection:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=20.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
+    # 并发压迫（race_st_b10_void P6：128 路同发抢「作废看板互斥」）下的连接加固：
+    # WAL 让读不阻写、写提交不再走回滚日志的独占锁 + 多次 fsync 队列，
+    # 避免高并发下 SELECT/INSERT 直接报 database is locked；
+    # synchronous=NORMAL 在 WAL 下无需每次提交都 fsync，提交延迟从数十 ms 降到亚 ms~ms 级；
+    # busy_timeout 作为写锁排队的兜底等待（20s），仍超时才抛错由上层事务回滚。
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA synchronous=NORMAL")
+    conn.execute("PRAGMA busy_timeout=20000")
     return conn
 
 
@@ -116,6 +124,18 @@ CREATE TABLE IF NOT EXISTS certificates(
   conclusion TEXT NOT NULL,
   created_at TEXT NOT NULL,
   created_by TEXT NOT NULL
+);
+-- 季账累计口：每个试验季一行权威正式累计。
+-- 唯一写口为 report_svc.rebuild_season_cumulative（发证/升正/作废同事务重算），
+-- 作废证 cert_kind='voided' 永不进入 formal_total。
+CREATE TABLE IF NOT EXISTS season_cert_ledger(
+  season_id INTEGER PRIMARY KEY REFERENCES trial_seasons(id),
+  formal_total INTEGER NOT NULL DEFAULT 0,
+  voided_total INTEGER NOT NULL DEFAULT 0,
+  draft_total INTEGER NOT NULL DEFAULT 0,
+  revision INTEGER NOT NULL DEFAULT 0,
+  aligned INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS row_locks(
   lock_key TEXT PRIMARY KEY,
